@@ -103,7 +103,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap" style="padding:0 16px"><h1>Quản lý tài khoản và giao bài</h1><div class="sub">Dịch vụ gia sư và dạy kèm Hoa Dũng · Chỉ thầy dùng trang này · <a href="./" style="color:#fff">Về trang học sinh</a> · Phiên bản 08/12/2026 · Tiến độ làm bài dạng pin</div></div></header>
+<header class="top"><div class="wrap" style="padding:0 16px"><h1>Quản lý tài khoản và giao bài</h1><div class="sub">Dịch vụ gia sư và dạy kèm Hoa Dũng · Chỉ thầy dùng trang này · <a href="./" style="color:#fff">Về trang học sinh</a> · Phiên bản 13/12/2026 · Bộ menu mới, bài kiểm tra theo link</div></div></header>
 <main class="wrap">
 
 <section id="gate" class="card" style="max-width:440px">
@@ -120,6 +120,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <button id="tabAcc" class="on">Tài khoản học sinh</button>
     <button id="tabGiao">Giao bài theo khối</button>
     <button id="tabTien">Tiến độ làm bài</button>
+    <button id="tabKT">Bài kiểm tra</button>
   </div>
 
   <div id="cardsArea"></div>
@@ -195,6 +196,36 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <div class="row" id="tdKhoiBtns"></div>
     </div>
     <div class="card" id="tdBody"><div class="note">Chọn một khối để xem.</div></div>
+  </section>
+  <section id="secKT" class="hide">
+    <div class="card">
+      <h2>Tạo bài kiểm tra</h2>
+      <p class="note">Chọn chủ đề, số câu và thời gian rồi bấm Tạo link. Câu hỏi lấy từ các bài chọn đáp án và điền từ của chủ đề đã chọn, mọi học sinh nhận cùng một bộ câu. Mỗi em làm một lần, hết giờ app tự nộp. Bảng tin chỉ ghi "đã nộp", không hiện điểm. Kết quả ghi vào tab "Kết quả kiểm tra" trong Google Sheet.</p>
+      <div class="row" style="margin-bottom:8px">
+        <input id="ktTen" class="w340" placeholder="Tên bài kiểm tra, ví dụ: Kiểm tra 15 phút Hiện tại đơn">
+        <label class="note" style="margin:0">Số câu <select id="ktSo"><option>10</option><option selected>15</option><option>20</option><option>25</option><option>30</option></select></label>
+        <label class="note" style="margin:0">Thời gian <select id="ktPhut"><option value="10">10 phút</option><option value="15" selected>15 phút</option><option value="20">20 phút</option><option value="30">30 phút</option><option value="45">45 phút</option></select></label>
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <input id="ktTim" class="w340" placeholder="Tìm chủ đề hoặc tên sách...">
+        <span class="note" id="ktChon" style="margin:0"></span>
+      </div>
+      <div id="ktList" style="max-height:420px;overflow:auto;border:1px solid #e2e5ee;border-radius:10px;padding:8px"></div>
+      <div class="row" style="margin-top:10px"><button id="ktTao">Tạo link</button></div>
+      <div class="msg" id="ktMsg"></div>
+      <div id="ktLinkBox" class="hide" style="margin-top:10px">
+        <textarea id="ktLink" readonly style="min-height:70px"></textarea>
+        <div class="row" style="margin-top:6px"><button class="small" id="ktCopy">Sao chép tin nhắn kèm link</button><span class="note" style="margin:0">Học sinh bấm link, đăng nhập rồi vào thẳng bài kiểm tra.</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">Kết quả kiểm tra</h2>
+        <div class="row"><select id="ktLoc"><option value="">Tất cả bài kiểm tra</option></select><button class="ghost small" id="ktTai">Tải kết quả</button></div>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>Thời gian nộp</th><th>Họ và tên</th><th>Khối</th><th>Bài kiểm tra</th><th>Số câu đúng</th><th>Điểm</th><th>Thời gian làm</th></tr></thead><tbody id="ktBody"><tr><td colspan="7" class="note">Bấm "Tải kết quả" để xem.</td></tr></tbody></table></div>
+      <div class="msg" id="ktKqMsg"></div>
+    </div>
   </section>
 </div>
 </main>
@@ -328,6 +359,8 @@ function showTab(t){
   $('secTien').classList.toggle('hide', t!=='tien');
   $('secAcc').classList.toggle('hide', t!=='acc');
   $('secGiao').classList.toggle('hide', t!=='giao');
+  $('tabKT').classList.toggle('on', t==='kt');
+  $('secKT').classList.toggle('hide', t!=='kt');
 }
 
 /* ---------- danh sach tai khoan ---------- */
@@ -760,6 +793,66 @@ function renderEm(r, ids){
   Array.prototype.forEach.call(el.querySelectorAll('.uh'), function(u){ u.onclick = function(){ var id = u.getAttribute('data-un'); tdUnit = tdUnit === id ? '' : id; renderTien(); }; });
 }
 $('tabTien').onclick = function(){ showTab('tien'); if(!tdKhoi){ chonKhoiTien(KHOI[4]); } else renderTienKhoi(); };
+
+/* ---------- bai kiem tra (13/12/2026) ---------- */
+var ktPick = {}, KTKQ = [];
+function ktRender(){
+  var q = norm($('ktTim').value.trim()), groups = {}, order = [];
+  INDEX.units.forEach(function(u){
+    var gt = u.g ? (INDEX.groups[u.g] || u.g) : 'Chủ đề khác';
+    if(q && norm([u.t, u.b, u.u, gt].join(' ')).indexOf(q) < 0) return;
+    if(!groups[gt]){ groups[gt] = []; order.push(gt); }
+    groups[gt].push(u);
+  });
+  $('ktList').innerHTML = order.length ? order.map(function(gt){
+    return '<div class="grp" style="margin-top:6px">' + esc(gt) + '</div>' + groups[gt].map(function(u){
+      return '<label class="unit' + (ktPick[u.id] ? ' on' : '') + '" style="align-items:center"><input type="checkbox" data-kt="' + esc(u.id) + '"' + (ktPick[u.id] ? ' checked' : '') + '><div style="flex:1"><div class="u1">' + esc(u.b) + ' · ' + esc(u.u) + '</div><div class="u2">' + esc(u.t) + '</div></div></label>';
+    }).join('');
+  }).join('') : '<p class="note">Không có chủ đề phù hợp.</p>';
+  Array.prototype.forEach.call($('ktList').querySelectorAll('input[data-kt]'), function(cb){
+    cb.onchange = function(){ var id = cb.getAttribute('data-kt'); if(cb.checked) ktPick[id] = 1; else delete ktPick[id]; ktRender(); };
+  });
+  var n = Object.keys(ktPick).length;
+  $('ktChon').textContent = n ? 'Đã chọn ' + n + ' chủ đề' : 'Chưa chọn chủ đề nào';
+}
+function maHoa(o){ return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+$('ktTim').addEventListener('input', ktRender);
+$('ktTao').onclick = function(){
+  var ten = $('ktTen').value.trim(), ids = INDEX.units.map(function(u){ return u.id; }).filter(function(id){ return ktPick[id]; });
+  if(!ten){ setMsg($('ktMsg'), 'Thầy đặt tên cho bài kiểm tra nhé.', false); return; }
+  if(!ids.length){ setMsg($('ktMsg'), 'Thầy chọn ít nhất một chủ đề.', false); return; }
+  var cfg = { m: 'KT' + Date.now().toString(36).toUpperCase(), t: ten, u: ids, n: +$('ktSo').value, p: +$('ktPhut').value };
+  var link = siteBase() + '?kt=' + maHoa(cfg);
+  $('ktLink').value = link;
+  $('ktLinkBox').classList.remove('hide');
+  setMsg($('ktMsg'), 'Đã tạo link bài kiểm tra "' + ten + '" (' + cfg.n + ' câu, ' + cfg.p + ' phút). Mã bài: ' + cfg.m + '.', true);
+};
+$('ktCopy').onclick = function(){
+  var t = 'Bài kiểm tra: ' + $('ktTen').value.trim() + '\nEm bấm vào link, đăng nhập rồi làm bài:\n' + $('ktLink').value + '\n\nDịch vụ gia sư và dạy kèm Hoa Dũng';
+  copyText(t, 'Đã sao chép tin nhắn kèm link. Thầy dán vào nhóm Zalo của lớp.');
+  setMsg($('ktMsg'), 'Đã sao chép tin nhắn kèm link. Thầy dán vào nhóm Zalo của lớp.', true);
+};
+function ktVeKq(){
+  var loc = $('ktLoc').value;
+  var rows = KTKQ.filter(function(r){ return !loc || r.ma === loc; });
+  $('ktBody').innerHTML = rows.length ? rows.map(function(r){
+    return '<tr><td>' + esc(r.thoiGian) + '</td><td>' + esc(r.ten) + '</td><td>' + esc(r.khoi) + '</td><td>' + esc(r.tieu) + '</td><td>' + r.dung + '/' + r.tong + '</td><td><b>' + r.diem + '</b></td><td>' + r.phut + ' phút</td></tr>';
+  }).join('') : '<tr><td colspan="7" class="note">Chưa có kết quả.</td></tr>';
+}
+$('ktLoc').onchange = ktVeKq;
+$('ktTai').onclick = function(){
+  setMsg($('ktKqMsg'), 'Đang tải...', true);
+  call({ hd: 'adm_kt' }).then(function(d){
+    if(!d || !d.ok){ setMsg($('ktKqMsg'), (d && d.loi) || 'Chưa tải được. Có thể máy chủ chưa dán bản Code.gs mới.', false); return; }
+    KTKQ = d.kq || [];
+    var seen = {}, opts = '<option value="">Tất cả bài kiểm tra</option>';
+    KTKQ.forEach(function(r){ if(!seen[r.ma]){ seen[r.ma] = 1; opts += '<option value="' + esc(r.ma) + '">' + esc(r.tieu) + ' (' + esc(r.ma) + ')</option>'; } });
+    var cur = $('ktLoc').value; $('ktLoc').innerHTML = opts; $('ktLoc').value = seen[cur] ? cur : '';
+    setMsg($('ktKqMsg'), KTKQ.length + ' lượt nộp.', true);
+    ktVeKq();
+  }).catch(function(){ setMsg($('ktKqMsg'), netErr(), false); });
+};
+$('tabKT').onclick = function(){ showTab('kt'); ktRender(); };
 </script>
 </body>
 </html>
