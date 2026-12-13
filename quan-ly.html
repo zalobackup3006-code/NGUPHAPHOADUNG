@@ -103,7 +103,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap" style="padding:0 16px"><h1>Quản lý tài khoản và giao bài</h1><div class="sub">Dịch vụ gia sư và dạy kèm Hoa Dũng · Chỉ thầy dùng trang này · <a href="./" style="color:#fff">Về trang học sinh</a> · Phiên bản 13/12/2026 · Bộ menu mới, bài kiểm tra theo link</div></div></header>
+<header class="top"><div class="wrap" style="padding:0 16px"><h1>Quản lý tài khoản và giao bài</h1><div class="sub">Dịch vụ gia sư và dạy kèm Hoa Dũng · Chỉ thầy dùng trang này · <a href="./" style="color:#fff">Về trang học sinh</a> · Phiên bản 13/12/2026 (bản 2) · Bộ menu mới, bài kiểm tra theo link, báo lỗi bài tập</div></div></header>
 <main class="wrap">
 
 <section id="gate" class="card" style="max-width:440px">
@@ -121,6 +121,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <button id="tabGiao">Giao bài theo khối</button>
     <button id="tabTien">Tiến độ làm bài</button>
     <button id="tabKT">Bài kiểm tra</button>
+    <button id="tabBL">Báo lỗi bài tập</button>
   </div>
 
   <div id="cardsArea"></div>
@@ -225,6 +226,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       </div>
       <div class="tablewrap"><table><thead><tr><th>Thời gian nộp</th><th>Họ và tên</th><th>Khối</th><th>Bài kiểm tra</th><th>Số câu đúng</th><th>Điểm</th><th>Thời gian làm</th></tr></thead><tbody id="ktBody"><tr><td colspan="7" class="note">Bấm "Tải kết quả" để xem.</td></tr></tbody></table></div>
       <div class="msg" id="ktKqMsg"></div>
+    </div>
+  </section>
+  <section id="secBL" class="hide">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">Báo lỗi bài tập</h2>
+        <div class="row"><select id="blLoc"><option value="Chưa sửa">Chưa sửa</option><option value="Đã sửa">Đã sửa</option><option value="">Tất cả</option></select><button class="ghost small" id="blTai">Tải báo lỗi</button></div>
+      </div>
+      <p class="note">Học sinh (và tài khoản quản lý) bấm nút "Báo lỗi" ở góc trên mỗi bài ngữ pháp. Thầy bấm tên bài để mở đúng bài đó, sửa xong bấm "Đánh dấu đã sửa". Dữ liệu nằm ở tab "Báo lỗi bài tập" trong Google Sheet.</p>
+      <div class="tablewrap"><table><thead><tr><th>Thời gian</th><th>Người báo</th><th>Khối</th><th>Bài</th><th>Câu</th><th>Loại lỗi</th><th>Ghi chú</th><th>Trạng thái</th></tr></thead><tbody id="blBody"><tr><td colspan="8" class="note">Bấm "Tải báo lỗi" để xem.</td></tr></tbody></table></div>
+      <div class="msg" id="blMsg"></div>
     </div>
   </section>
 </div>
@@ -361,6 +373,8 @@ function showTab(t){
   $('secGiao').classList.toggle('hide', t!=='giao');
   $('tabKT').classList.toggle('on', t==='kt');
   $('secKT').classList.toggle('hide', t!=='kt');
+  $('tabBL').classList.toggle('on', t==='bl');
+  $('secBL').classList.toggle('hide', t!=='bl');
 }
 
 /* ---------- danh sach tai khoan ---------- */
@@ -853,6 +867,42 @@ $('ktTai').onclick = function(){
   }).catch(function(){ setMsg($('ktKqMsg'), netErr(), false); });
 };
 $('tabKT').onclick = function(){ showTab('kt'); ktRender(); };
+
+/* ---------- bao loi bai tap ---------- */
+var BL = [];
+function blVe(){
+  var loc = $('blLoc').value;
+  var ds = BL.filter(function(r){ return !loc || r.tt === loc; });
+  $('blBody').innerHTML = ds.length ? ds.map(function(r){
+    var link = siteBase() + '#a/' + encodeURIComponent(r.unit) + '/' + encodeURIComponent(r.bai);
+    return '<tr><td>' + esc(r.thoiGian) + '</td><td>' + esc(r.ten) + '<div class="note" style="margin:0">' + esc(r.user) + '</div></td><td>' + esc(r.khoi) + '</td>'
+      + '<td><a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(r.tenBai) + '</a><div class="note" style="margin:0">' + esc(r.tenUnit) + '</div></td>'
+      + '<td>' + esc(r.cau || 'Cả bài') + '</td><td>' + esc(r.loai) + '</td><td>' + esc(r.ghi) + '</td>'
+      + '<td><b style="color:' + (r.tt === 'Đã sửa' ? '#15803d' : '#b91c1c') + '">' + esc(r.tt) + '</b><br><button class="ghost small" data-bl="' + r.dong + '" data-tt="' + (r.tt === 'Đã sửa' ? 'Chưa sửa' : 'Đã sửa') + '">' + (r.tt === 'Đã sửa' ? 'Mở lại' : 'Đánh dấu đã sửa') + '</button></td></tr>';
+  }).join('') : '<tr><td colspan="8" class="note">Không có báo lỗi nào.</td></tr>';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-bl]'), function(b){
+    b.onclick = function(){
+      b.disabled = true;
+      call({ hd: 'adm_baoloi_tt', dong: b.getAttribute('data-bl'), tt: b.getAttribute('data-tt') }).then(function(d){
+        if(!d || !d.ok){ setMsg($('blMsg'), (d && d.loi) || 'Chưa đổi được.', false); b.disabled = false; return; }
+        BL.forEach(function(r){ if(String(r.dong) === b.getAttribute('data-bl')) r.tt = b.getAttribute('data-tt'); });
+        blVe();
+      }).catch(function(){ setMsg($('blMsg'), netErr(), false); b.disabled = false; });
+    };
+  });
+}
+$('blLoc').onchange = blVe;
+$('blTai').onclick = function(){
+  setMsg($('blMsg'), 'Đang tải...', true);
+  call({ hd: 'adm_baoloi' }).then(function(d){
+    if(!d || !d.ok){ setMsg($('blMsg'), (d && d.loi) || 'Chưa tải được. Có thể máy chủ chưa dán bản Code.gs mới.', false); return; }
+    BL = d.ds || [];
+    var chua = BL.filter(function(r){ return r.tt !== 'Đã sửa'; }).length;
+    setMsg($('blMsg'), BL.length + ' báo lỗi, ' + chua + ' chưa sửa.', true);
+    blVe();
+  }).catch(function(){ setMsg($('blMsg'), netErr(), false); });
+};
+$('tabBL').onclick = function(){ showTab('bl'); if(!BL.length) $('blTai').click(); };
 </script>
 </body>
 </html>
