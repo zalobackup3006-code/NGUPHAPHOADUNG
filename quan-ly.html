@@ -103,7 +103,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap" style="padding:0 16px"><h1>Quản lý tài khoản và giao bài</h1><div class="sub">Dịch vụ gia sư và dạy kèm Hoa Dũng · Chỉ thầy dùng trang này · <a href="./" style="color:#fff">Về trang học sinh</a> · Phiên bản 13/12/2026 (bản 2) · Bộ menu mới, bài kiểm tra theo link, báo lỗi bài tập</div></div></header>
+<header class="top"><div class="wrap" style="padding:0 16px"><h1>Quản lý tài khoản và giao bài</h1><div class="sub">Dịch vụ gia sư và dạy kèm Hoa Dũng · Chỉ thầy dùng trang này · <a href="./" style="color:#fff">Về trang học sinh</a> · Phiên bản 13/12/2026 (bản 4) · Bộ menu mới, bài kiểm tra theo link, báo lỗi bài tập</div></div></header>
 <main class="wrap">
 
 <section id="gate" class="card" style="max-width:440px">
@@ -122,6 +122,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <button id="tabTien">Tiến độ làm bài</button>
     <button id="tabKT">Bài kiểm tra</button>
     <button id="tabBL">Báo lỗi bài tập</button>
+    <button id="tabCT">Chốt tuần</button>
   </div>
 
   <div id="cardsArea"></div>
@@ -239,6 +240,16 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <div class="msg" id="blMsg"></div>
     </div>
   </section>
+  <section id="secCT" class="hide">
+    <div class="card">
+      <h2>Chốt tuần: lưu trữ và dọn Google Sheet</h2>
+      <p class="note">Bấm "Chạy thử" để xem số dòng sẽ được dọn, chưa xóa gì. Bấm "Chốt tuần" để lưu toàn bộ dữ liệu học trong tuần sang một tệp riêng trong Google Drive (thư mục "Lưu trữ Hoa Dũng"), rồi mới dọn Sheet. EXP, sao, pin, số bài và chuỗi ngày học của học sinh được giữ nguyên. Tài khoản, quản trị, giao bài không bị đụng đến. Nếu cài lịch tự động thì hệ thống tự chốt vào Chủ nhật 23 giờ 30.</p>
+      <div class="row"><button class="ghost" id="ctThu">Chạy thử (không xóa)</button><button id="ctChot">Chốt tuần</button><button class="ghost small" id="ctLs">Xem lịch sử chốt</button></div>
+      <div class="msg" id="ctMsg"></div>
+      <div class="tablewrap"><table><thead><tr><th>Tab</th><th>Dòng trước</th><th>Dòng sau</th></tr></thead><tbody id="ctBody"><tr><td colspan="3" class="note">Bấm "Chạy thử" để xem.</td></tr></tbody></table></div>
+      <div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Thời gian</th><th>Tuần</th><th>Tệp lưu trữ</th><th>Tab</th><th>Trước</th><th>Sau</th><th>Người chạy</th></tr></thead><tbody id="ctLsBody"></tbody></table></div>
+    </div>
+  </section>
 </div>
 </main>
 
@@ -299,7 +310,7 @@ function jsonpScript(params){
 var admAcc = null; // tai khoan quan ly {user, token} neu dang nhap bang tai khoan
 function call(params){
   if(admAcc){ params.user = admAcc.user; params.token = admAcc.token; } else { params.pass = pass; }
-  if(params.hd !== 'adm_ds' && params.hd !== 'adm_tiendo') params.rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  if(params.hd !== 'adm_ds' && params.hd !== 'adm_tiendo' && params.hd !== 'adm_lichchot') params.rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   return jsonp(params);
 }
 function netErr(){ var m = WEBAPP_URL.match(/\/s\/([^\/]+)\/exec/); return 'Không kết nối được máy chủ (mã máy chủ trang đang dùng: ' + (m ? m[1].slice(-6) : 'trống') + '; chi tiết: ' + (window.__netErrDetail || 'không có') + '). Thầy thử lại sau nhé.'; }
@@ -375,6 +386,8 @@ function showTab(t){
   $('secKT').classList.toggle('hide', t!=='kt');
   $('tabBL').classList.toggle('on', t==='bl');
   $('secBL').classList.toggle('hide', t!=='bl');
+  $('tabCT').classList.toggle('on', t==='ct');
+  $('secCT').classList.toggle('hide', t!=='ct');
 }
 
 /* ---------- danh sach tai khoan ---------- */
@@ -903,6 +916,32 @@ $('blTai').onclick = function(){
   }).catch(function(){ setMsg($('blMsg'), netErr(), false); });
 };
 $('tabBL').onclick = function(){ showTab('bl'); if(!BL.length) $('blTai').click(); };
+
+/* ---------- chot tuan ---------- */
+function ctVe(d){
+  $('ctBody').innerHTML = (d.bang || []).map(function(b){ return '<tr><td>' + esc(b.tab) + '</td><td>' + b.truoc + '</td><td>' + b.sau + '</td></tr>'; }).join('') || '<tr><td colspan="3" class="note">Không có dữ liệu.</td></tr>';
+}
+function ctChay(thu){
+  if(!thu && !confirm('Chốt tuần: lưu trữ dữ liệu ra tệp riêng rồi dọn Google Sheet. Thầy đã chạy thử và kiểm tra số dòng chưa? Bấm OK để chốt.')) return;
+  $('ctThu').disabled = true; $('ctChot').disabled = true;
+  setMsg($('ctMsg'), thu ? 'Đang chạy thử...' : 'Đang lưu trữ và dọn Sheet, thầy chờ một chút, đừng đóng trang...', true);
+  call({ hd: 'adm_chottuan', thu: thu ? '1' : '0' }).then(function(d){
+    $('ctThu').disabled = false; $('ctChot').disabled = false;
+    if(!d || !d.ok){ setMsg($('ctMsg'), (d && d.loi) || 'Chưa chốt được. Có thể máy chủ chưa dán bản Code.gs mới.', false); return; }
+    ctVe(d);
+    setMsg($('ctMsg'), (d.thu ? 'Chạy thử tuần ' : 'Đã chốt tuần ') + d.tuan + '. ' + (d.ghiChu || '') + (d.tenTep ? ' Tệp lưu trữ: ' + d.tenTep : ''), true);
+    if(!d.thu) $('ctLs').click();
+  }).catch(function(){ $('ctThu').disabled = false; $('ctChot').disabled = false; setMsg($('ctMsg'), netErr(), false); });
+}
+$('ctThu').onclick = function(){ ctChay(true); };
+$('ctChot').onclick = function(){ ctChay(false); };
+$('ctLs').onclick = function(){
+  call({ hd: 'adm_lichchot' }).then(function(d){
+    if(!d || !d.ok){ setMsg($('ctMsg'), (d && d.loi) || 'Chưa tải được lịch sử.', false); return; }
+    $('ctLsBody').innerHTML = (d.ds || []).map(function(r){ return '<tr>' + r.slice(0, 7).map(function(v){ return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') || '<tr><td colspan="7" class="note">Chưa chốt tuần nào.</td></tr>';
+  }).catch(function(){ setMsg($('ctMsg'), netErr(), false); });
+};
+$('tabCT').onclick = function(){ showTab('ct'); $('ctLs').click(); };
 </script>
 </body>
 </html>
