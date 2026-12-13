@@ -243,10 +243,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <section id="secCT" class="hide">
     <div class="card">
       <h2>Chốt tuần: lưu trữ và dọn Google Sheet</h2>
-      <p class="note">Bấm "Chạy thử" để xem số dòng sẽ được dọn, chưa xóa gì. Bấm "Chốt tuần" để lưu toàn bộ dữ liệu học trong tuần sang một tệp riêng trong Google Drive (thư mục "Lưu trữ Hoa Dũng"), rồi mới dọn Sheet. EXP, sao, pin, số bài và chuỗi ngày học của học sinh được giữ nguyên. Tài khoản, quản trị, giao bài không bị đụng đến. Nếu cài lịch tự động thì hệ thống tự chốt vào Chủ nhật 23 giờ 30.</p>
-      <div class="row"><button class="ghost" id="ctThu">Chạy thử (không xóa)</button><button id="ctChot">Chốt tuần</button><button class="ghost small" id="ctLs">Xem lịch sử chốt</button></div>
+      <p class="note">Chia hai bước để an toàn. Bước 1 "Lưu trữ": chép toàn bộ dữ liệu học sang một tệp riêng trong Google Drive (thư mục "Lưu trữ Hoa Dũng") và đối chiếu số dòng, chưa xóa gì ở Sheet. Thầy mở tệp kiểm tra. Bước 2 "Dọn Sheet": chỉ chạy khi tệp lưu trữ còn nguyên và mọi dòng bị bỏ đều đã có trong tệp; app so lại EXP, sao, số bài, số phút, ngày học của từng em, lệch thì tự trả về như cũ. Tài khoản, quản trị, giao bài không bị đụng đến. Nếu cài lịch tự động: Chủ nhật 23 giờ 30 lưu trữ, thứ Hai khoảng 4 giờ sáng dọn.</p>
+      <div class="note" id="ctTrang" style="margin:8px 0"></div>
+      <div class="row"><button id="ctLuu">1. Lưu trữ (chưa xóa gì)</button><button class="ghost" id="ctThuDon">Chạy thử bước dọn</button><button id="ctDon">2. Dọn Sheet</button><button class="ghost small" id="ctLs">Xem lịch sử chốt</button></div>
       <div class="msg" id="ctMsg"></div>
-      <div class="tablewrap"><table><thead><tr><th>Tab</th><th>Dòng trước</th><th>Dòng sau</th></tr></thead><tbody id="ctBody"><tr><td colspan="3" class="note">Bấm "Chạy thử" để xem.</td></tr></tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Tab</th><th>Dòng trước</th><th>Dòng sau</th></tr></thead><tbody id="ctBody"><tr><td colspan="3" class="note">Bấm "1. Lưu trữ" rồi "Chạy thử bước dọn" để xem.</td></tr></tbody></table></div>
       <div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Thời gian</th><th>Tuần</th><th>Tệp lưu trữ</th><th>Tab</th><th>Trước</th><th>Sau</th><th>Người chạy</th></tr></thead><tbody id="ctLsBody"></tbody></table></div>
     </div>
   </section>
@@ -310,7 +311,7 @@ function jsonpScript(params){
 var admAcc = null; // tai khoan quan ly {user, token} neu dang nhap bang tai khoan
 function call(params){
   if(admAcc){ params.user = admAcc.user; params.token = admAcc.token; } else { params.pass = pass; }
-  if(params.hd !== 'adm_ds' && params.hd !== 'adm_tiendo' && params.hd !== 'adm_lichchot') params.rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  if(params.hd !== 'adm_ds' && params.hd !== 'adm_tiendo' && params.hd !== 'adm_lichchot' && params.hd !== 'adm_chottrang') params.rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   return jsonp(params);
 }
 function netErr(){ var m = WEBAPP_URL.match(/\/s\/([^\/]+)\/exec/); return 'Không kết nối được máy chủ (mã máy chủ trang đang dùng: ' + (m ? m[1].slice(-6) : 'trống') + '; chi tiết: ' + (window.__netErrDetail || 'không có') + '). Thầy thử lại sau nhé.'; }
@@ -921,27 +922,36 @@ $('tabBL').onclick = function(){ showTab('bl'); if(!BL.length) $('blTai').click(
 function ctVe(d){
   $('ctBody').innerHTML = (d.bang || []).map(function(b){ return '<tr><td>' + esc(b.tab) + '</td><td>' + b.truoc + '</td><td>' + b.sau + '</td></tr>'; }).join('') || '<tr><td colspan="3" class="note">Không có dữ liệu.</td></tr>';
 }
-function ctChay(thu){
-  if(!thu && !confirm('Chốt tuần: lưu trữ dữ liệu ra tệp riêng rồi dọn Google Sheet. Thầy đã chạy thử và kiểm tra số dòng chưa? Bấm OK để chốt.')) return;
-  $('ctThu').disabled = true; $('ctChot').disabled = true;
-  setMsg($('ctMsg'), thu ? 'Đang chạy thử...' : 'Đang lưu trữ và dọn Sheet, thầy chờ một chút, đừng đóng trang...', true);
-  call({ hd: 'adm_chottuan', thu: thu ? '1' : '0' }).then(function(d){
-    $('ctThu').disabled = false; $('ctChot').disabled = false;
-    if(!d || !d.ok){ setMsg($('ctMsg'), (d && d.loi) || 'Chưa chốt được. Có thể máy chủ chưa dán bản Code.gs mới.', false); return; }
-    ctVe(d);
-    setMsg($('ctMsg'), (d.thu ? 'Chạy thử tuần ' : 'Đã chốt tuần ') + d.tuan + '. ' + (d.ghiChu || '') + (d.tenTep ? ' Tệp lưu trữ: ' + d.tenTep : ''), true);
-    if(!d.thu) $('ctLs').click();
-  }).catch(function(){ $('ctThu').disabled = false; $('ctChot').disabled = false; setMsg($('ctMsg'), netErr(), false); });
+function ctTrang(){
+  call({ hd: 'adm_chottrang' }).then(function(d){
+    var l = d && d.ok ? d.luu : null;
+    $('ctTrang').innerHTML = l ? 'Đang có bản lưu trữ chờ dọn: <b>' + esc(l.ten) + '</b> (tuần ' + esc(l.tuan) + '). <a href="' + esc(l.url) + '" target="_blank" rel="noopener">Mở tệp lưu trữ</a>. Thầy kiểm tra tệp rồi bấm "2. Dọn Sheet".' : 'Chưa có bản lưu trữ chờ dọn. Bấm "1. Lưu trữ" trước.';
+    $('ctDon').disabled = !l; $('ctThuDon').disabled = !l;
+  }).catch(function(){});
 }
-$('ctThu').onclick = function(){ ctChay(true); };
-$('ctChot').onclick = function(){ ctChay(false); };
+function ctChay(buoc, thu){
+  if(buoc === 'don' && !thu && !confirm('Dọn Sheet: giữ dòng tốt nhất, xóa các dòng thừa (đã có trong tệp lưu trữ). Thầy đã mở tệp lưu trữ kiểm tra chưa? Bấm OK để dọn.')) return;
+  ['ctLuu', 'ctThuDon', 'ctDon'].forEach(function(i){ $(i).disabled = true; });
+  setMsg($('ctMsg'), buoc === 'luu' ? 'Đang lưu trữ ra tệp riêng, thầy chờ một chút, đừng đóng trang...' : (thu ? 'Đang chạy thử...' : 'Đang dọn Sheet và kiểm tra, thầy chờ một chút, đừng đóng trang...'), true);
+  call({ hd: 'adm_chottuan', buoc: buoc, thu: thu ? '1' : '0' }).then(function(d){
+    ['ctLuu', 'ctThuDon', 'ctDon'].forEach(function(i){ $(i).disabled = false; });
+    ctTrang();
+    if(!d || !d.ok){ setMsg($('ctMsg'), (d && d.loi) || 'Chưa làm được. Có thể máy chủ chưa dán bản Code.gs mới.', false); return; }
+    ctVe(d);
+    setMsg($('ctMsg'), d.tuan + '. ' + (d.ghiChu || '') + (d.tenTep && !thu ? ' Tệp lưu trữ: ' + d.tenTep : ''), true);
+    if(!d.thu) $('ctLs').click();
+  }).catch(function(){ ['ctLuu', 'ctThuDon', 'ctDon'].forEach(function(i){ $(i).disabled = false; }); setMsg($('ctMsg'), netErr(), false); });
+}
+$('ctLuu').onclick = function(){ ctChay('luu', false); };
+$('ctThuDon').onclick = function(){ ctChay('don', true); };
+$('ctDon').onclick = function(){ ctChay('don', false); };
 $('ctLs').onclick = function(){
   call({ hd: 'adm_lichchot' }).then(function(d){
     if(!d || !d.ok){ setMsg($('ctMsg'), (d && d.loi) || 'Chưa tải được lịch sử.', false); return; }
     $('ctLsBody').innerHTML = (d.ds || []).map(function(r){ return '<tr>' + r.slice(0, 7).map(function(v){ return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') || '<tr><td colspan="7" class="note">Chưa chốt tuần nào.</td></tr>';
   }).catch(function(){ setMsg($('ctMsg'), netErr(), false); });
 };
-$('tabCT').onclick = function(){ showTab('ct'); $('ctLs').click(); };
+$('tabCT').onclick = function(){ showTab('ct'); $('ctLs').click(); ctTrang(); };
 
 </script>
 </body>
