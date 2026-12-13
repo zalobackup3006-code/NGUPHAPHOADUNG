@@ -22868,7 +22868,7 @@ function giong(){
   var tot = en.filter(function(v){ return /Google|Samantha|Daniel|Karen|Natural|Aria|Jenny|Libby|Sonia/i.test(v.name); });
   return tot[0] || en[0] || null;
 }
-function noi(t, cb){
+function noiMay(t, cb){
   if(!window.speechSynthesis || !window.SpeechSynthesisUtterance){ if(cb) cb(); return; }
   try{
     speechSynthesis.cancel();
@@ -22877,6 +22877,85 @@ function noi(t, cb){
     if(cb){ u.onend = cb; u.onerror = cb; }
     speechSynthesis.speak(u);
   }catch(e){ if(cb) cb(); }
+}
+
+/* goi giong doc chuan tai san: am-thanh/lop<g>_<nu|nam>.bin + muc-luc.json { tep: { chu: [vi tri, do dai] } } */
+var GOI = { thuMuc: 'am-thanh/', kho: 'hd-am-thanh-v1', muc: null, mucCho: null, buf: {}, cho: {}, url: {}, luot: 0 };
+var AU = null;
+function layTep(ten){
+  var url = GOI.thuMuc + ten;
+  var lay = function(){ return fetch(url, { cache: 'no-cache' }).then(function(r){ if(!r.ok) throw new Error(r.status); return r; }); };
+  if(!window.caches) return lay().then(function(r){ return r.arrayBuffer(); });
+  return caches.open(GOI.kho).then(function(c){
+    return c.match(url).then(function(m){
+      if(m) return m.arrayBuffer();
+      return lay().then(function(r){ var r2 = r.clone(); return c.put(url, r2).catch(function(){}).then(function(){ return r.arrayBuffer(); }); });
+    });
+  }).catch(function(){ return lay().then(function(r){ return r.arrayBuffer(); }); });
+}
+function taiMucLuc(){
+  if(GOI.muc) return Promise.resolve(GOI.muc);
+  if(!GOI.mucCho) GOI.mucCho = fetch(GOI.thuMuc + 'muc-luc.json', { cache: 'no-cache' }).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(j){ GOI.muc = j; return j; }).catch(function(){ GOI.mucCho = null; return null; });
+  return GOI.mucCho;
+}
+function taiTep(ten){
+  if(GOI.buf[ten]) return Promise.resolve(GOI.buf[ten]);
+  if(!GOI.cho[ten]) GOI.cho[ten] = layTep(ten).then(function(b){ GOI.buf[ten] = b; return b; }).catch(function(){ delete GOI.cho[ten]; return null; });
+  return GOI.cho[ten];
+}
+function taiGoi(g){
+  return taiMucLuc().then(function(m){
+    if(!m) return null;
+    return Promise.all(['nu', 'nam'].map(function(l){ var ten = 'lop' + g + '_' + l + '.bin'; return m[ten] ? taiTep(ten) : null; }));
+  });
+}
+function timDoan(t, loai){
+  var m = GOI.muc; if(!m) return null;
+  var ds = ['lop' + V.g + '_' + loai + '.bin'];
+  Object.keys(m).forEach(function(ten){ if(ten.indexOf('_' + loai + '.bin') > 0 && ds.indexOf(ten) < 0) ds.push(ten); });
+  for(var i = 0; i < ds.length; i++){ var x = m[ds[i]] && m[ds[i]][t]; if(x) return { ten: ds[i], vt: x[0], dd: x[1] }; }
+  return null;
+}
+function phatDoan(d, cb){
+  var khoa = d.ten + '|' + d.vt;
+  if(!GOI.url[khoa]) GOI.url[khoa] = URL.createObjectURL(new Blob([GOI.buf[d.ten].slice(d.vt, d.vt + d.dd)], { type: 'audio/mpeg' }));
+  if(!AU){ AU = new Audio(); AU.preload = 'auto'; }
+  var xong = false, ket = function(){ if(xong) return; xong = true; AU.onended = AU.onerror = null; if(cb) cb(); };
+  AU.onended = ket; AU.onerror = function(){ if(xong) return; xong = true; AU.onended = AU.onerror = null; cb && cb(); };
+  AU.src = GOI.url[khoa];
+  AU.playbackRate = toc(); AU.defaultPlaybackRate = toc();
+  if('preservesPitch' in AU) AU.preservesPitch = true; if('webkitPreservesPitch' in AU) AU.webkitPreservesPitch = true;
+  var p = AU.play(); return p && p.catch ? p : Promise.resolve();
+}
+function dungDoc(){
+  try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
+  if(AU){ try{ AU.onended = AU.onerror = null; AU.pause(); }catch(e){} }
+}
+/* doc mot chu/cau: uu tien goi am thanh (giong nu mac dinh), cho goi toi da 2,5 giay, khong co thi dung giong may */
+function noi(t, cb, loai){
+  t = String(t); loai = loai === 'nam' ? 'nam' : 'nu';
+  var luot = ++GOI.luot; dungDoc();
+  var daXong = false, xong = function(){ if(daXong) return; daXong = true; if(cb) cb(); };
+  var may = function(){ if(luot === GOI.luot) noiMay(t, xong); };
+  var thu = function(){
+    var d = timDoan(t, loai);
+    if(!d || !GOI.buf[d.ten]) return false;
+    phatDoan(d, xong).catch(function(){ if(luot === GOI.luot) may(); });
+    return true;
+  };
+  if(thu()) return;
+  var het = false, hen = setTimeout(function(){ het = true; may(); }, 2500);
+  taiMucLuc().then(function(m){
+    if(!m) return null;
+    var d = timDoan(t, loai);
+    if(!d) return null;
+    return taiTep(d.ten);
+  }).then(function(){
+    if(het || luot !== GOI.luot) return;
+    clearTimeout(hen);
+    if(!thu()) may();
+  });
 }
 
 /* ---------- trang thai man hinh ---------- */
@@ -23070,7 +23149,7 @@ function gan(app){
     var j = 0; var tiep = function(){ if(j < un.s.length && duongDan().tab === 'cau'){ noi(un.s[j++][0], function(){ setTimeout(tiep, 500); }); } }; tiep();
   };
   /* noi theo */
-  if((b = document.getElementById('tvNgheCau'))) b.onclick = function(){ V.noi.nghe++; noi(un.s[V.noi.i][0]); var t = document.getElementById('tvTuDanh'); if(t && V.noi.nghe >= 2) t.disabled = false; };
+  if((b = document.getElementById('tvNgheCau'))) b.onclick = function(){ V.noi.nghe++; noi(un.s[V.noi.i][0], null, V.noi.nghe % 2 === 1 ? 'nu' : 'nam'); var t = document.getElementById('tvTuDanh'); if(t && V.noi.nghe >= 2) t.disabled = false; };
   if((b = document.getElementById('tvNTruoc'))) b.onclick = function(){ V.noi.i = Math.max(0, V.noi.i - 1); V.noi.kq = null; V.noi.nghe = 0; lai(); };
   if((b = document.getElementById('tvNSau'))) b.onclick = function(){ V.noi.i = Math.min(un.s.length - 1, V.noi.i + 1); V.noi.kq = null; V.noi.nghe = 0; lai(); };
   if((b = document.getElementById('tvTuDanh'))) b.onclick = function(){ datNoi(g, un, k, 100, ''); };
@@ -23153,6 +23232,7 @@ function html(s){
     if(un){
       if(html.last !== p.g + '/' + p.u){ html.last = p.g + '/' + p.u; V.the = { i: 0 }; V.cau = { xem: {} }; V.noi = { i: 0, nghe: 0, kq: null, dang: false }; V.quiz = null; }
       V.g = p.g;
+      if(html.goi !== p.g){ html.goi = p.g; var gg = p.g; setTimeout(function(){ taiGoi(gg); }, 1500); }
       return htmlUnit(p.g, un, ['tu', 'cau', 'noi', 'do'].indexOf(p.tab) >= 0 ? p.tab : 'tu');
     }
   }
