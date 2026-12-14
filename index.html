@@ -1210,6 +1210,28 @@ body.hd-bn #hdTk{display:none!important}
 #hdfeed.bn-mob .fn-tm{display:none}
 #hdfeed.bn-mob .fn-b{padding:4px 7px}
 #hdfeed.bn-mob .fn-b.cl .fn-n,#hdfeed.bn-mob .fn-b.keo .fn-n{display:none}
+/* bao may dang bat go tieng Viet */
+.gx-ime{margin:10px auto 0;max-width:620px;background:#fff4d6;border:2px solid #e9b949;color:#6b4a06;border-radius:14px;padding:10px 14px;font-size:14px;line-height:1.45;text-align:center;animation:gximeN 1.2s ease-in-out 2}
+@keyframes gximeN{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
+/* ===== Ban 7i: gach chan ca tu, dung xanh, sai do, xong tu nhay nhe ===== */
+.gx-w{gap:0;padding:0 5px 3px;border-bottom:3px solid #cdbd9e;border-radius:2px;transition:border-color .15s}
+.gx-w.dang{border-bottom-color:#3a6fa8}
+.gx-w.ok{border-bottom-color:#2f9e6b}
+.gx-w.ok .gx-s.f,.gx-w.ok .gx-p{color:#25875c}
+.gx-w.ok.sai{border-bottom-color:#d64545}
+.gx-w.ok.sai .gx-s.f,.gx-w.ok.sai .gx-p{color:#c23b3b}
+.gx-s,.gx-s.f,.gx-s.cur,.gx-s.sai{border-bottom:0!important;width:.64em;background:transparent!important}
+.gx-s.f{color:#25875c}
+.gx-s.cur{position:relative}
+.gx-s.cur::after{content:"";position:absolute;left:50%;bottom:.12em;width:2px;height:.9em;margin-left:-1px;background:#3a6fa8;animation:gxnhap 1s steps(2,jump-none) infinite}
+.gx-s.sai{color:#d64545!important;animation:gxlac .3s}
+.gx-s.sai::after{display:none}
+.gx-w.nhay{animation:gxnhay .45s ease-out}
+@keyframes gxnhap{0%{opacity:1}100%{opacity:0}}
+@keyframes gxlac{0%,100%{transform:translateX(0)}30%{transform:translateX(-3px)}70%{transform:translateX(3px)}}
+@keyframes gxnhay{0%{transform:translateY(0)}40%{transform:translateY(-9px)}70%{transform:translateY(2px)}100%{transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.gx-w.nhay,.gx-s.sai{animation:none}}
+.gx-s,.gx-s.f,.gx-s.cur,.gx-s.sai{width:auto!important;min-width:.62em;padding:0 .02em}
 </style>
 </head>
 <body>
@@ -24528,7 +24550,7 @@ function htmlGx(P, tt){
     var o = w.truoc ? '<span class="nn-dau">' + esc(w.truoc) + '</span>' : '';
     if(w.loi){
       var st = null; g.ws.forEach(function(q){ if(q.k === k) st = q; });
-      o += '<span class="gx-w' + (st.e && (st.xong || P.kq) ? ' sai' : '') + (st.xong ? ' ok' : '') + '">' + w.loi.split('').map(function(ch, j){
+      o += '<span class="gx-w' + (st === cur ? ' dang' : '') + (g.vuaXong === st.k ? ' nhay' : '') + (st.e && (st.xong || P.kq) ? ' sai' : '') + (st.xong ? ' ok' : '') + '">' + w.loi.split('').map(function(ch, j){
         if(!laChuGx(ch)) return '<span class="gx-p">' + esc(ch) + '</span>';
         var da = st.xong || j < st.c, hi = cur === st && j === st.c;
         return '<span class="gx-s' + (da ? ' f' : '') + (hi ? ' cur' : '') + (hi && P.goiy ? ' gh' : '') + '">' + (da ? esc(ch) : (hi && P.goiy ? esc(ch) : '')) + '</span>';
@@ -24615,7 +24637,8 @@ function ganLuyen(app){
   var veLai = function(sai){
     var hg = document.getElementById('gxHang'); if(!hg || !P.gx) return;
     hg.innerHTML = htmlGx(P, tachTu(x[0]));
-    if(sai){ var c = hg.querySelector('.gx-s.cur'); if(c){ c.classList.add('sai'); setTimeout(function(){ c.classList.remove('sai'); }, 260); } }
+    P.gx.vuaXong = null;
+    if(sai){ var c = hg.querySelector('.gx-s.cur'); if(c){ c.classList.add('sai'); if(typeof sai === 'string') c.textContent = sai; setTimeout(function(){ c.classList.remove('sai'); if(c.classList.contains('cur') && !c.classList.contains('f')) c.textContent = ''; }, 320); } }
   };
   var xongGx = function(){
     var g = P.gx, tt = tachTu(x[0]), dung = [], ok = 0;
@@ -24636,54 +24659,42 @@ function ganLuyen(app){
   };
   /* bo dem cua tu dang go: nhan ca phim thuong lan chu do bo go tieng Viet (Telex, VNI) bien doi */
   var nhacIME = function(){ if(!P.nhac){ P.nhac = 1; A.toast('Máy đang bật gõ tiếng Việt. App vẫn nhận chữ, nhưng em nên chuyển sang chữ E (tắt Telex, Unikey) để gõ nhanh hơn.'); } };
-  var chuCau = function(){ return P.gx.ws.map(function(w){ return w.t.split('').filter(laChuGx).join(''); }).join('').toLowerCase(); };
-  var tien = function(p){
-    var g = P.gx, pos = 0;
-    g.ws.forEach(function(w){
-      var L = w.t.split('').filter(laChuGx).length;
-      if(!w.xong) w.c = viTriChu(w.t, Math.max(0, Math.min(L, p - pos)));
-      pos += L;
-    });
-    nhayGx(g);
+  /* go tung chu: chi nhan phim chu E (tieng Anh). May bat go tieng Viet thi bao em chuyen sang E */
+  var baoIME = function(bat){
+    var bx = document.getElementById('gxBox'); if(!bx) return;
+    var o = document.getElementById('gxIme');
+    if(bat && !o){ o = document.createElement('div'); o.id = 'gxIme'; o.className = 'gx-ime'; o.innerHTML = '<b>Máy đang bật gõ tiếng Việt.</b> Em chuyển sang chữ <b>E</b> (bấm Ctrl+Shift hoặc chọn E trên Unikey, EVKey; trên điện thoại chọn bàn phím tiếng Anh) rồi gõ tiếp nhé.'; bx.parentNode.insertBefore(o, bx); }
+    if(!bat && o) o.parentNode.removeChild(o);
+    P.ime = !!bat;
   };
-  /* R: chu dang co trong o go (nhu bo go nhin thay). So voi ca cau, chap nhan chu do Telex/VNI bien doi */
-  var danhGia = function(lanSong, themChu){
-    var g = P.gx; if(!g || P.kq) return;
-    var R = g.R || '', S = chuCau(), coDau = /[^\x00-\x7F]/.test(R);
-    if(coDau) nhacIME();
-    var j = khopCau(R, S);
-    if(j < 0){
-      var cuoi = themChu ? R.slice(-1) : '';
-      if(themChu){ g.R = R.slice(0, -1); if(g.mob && gIn) gIn.value = g.R; }
-      if(themChu && khopCau(g.R, S) < 0){ var daXong = 0; g.ws.forEach(function(w){ if(w.xong) daXong += w.t.split('').filter(laChuGx).length; }); g.R = S.slice(0, Math.max(daXong, g.pMax || 0)); if(g.mob && gIn) gIn.value = g.R; }
-      var w = g.ws[g.w];
-      if(w && cuoi && !lanSong && /[A-Za-z0-9]/.test(cuoi)){ w.e++; amGo('sai'); }
-      veLai(!lanSong); return;
-    }
-    if(j > (g.pMax || 0)){ amGo('phim'); g.pMax = j; }
-    tien(j); veLai(false);
-    if(g.w >= g.ws.length) xongGx();
+  var go1 = function(ch){
+    if(P.kq || !P.gx) return;
+    var g = P.gx, w = g.ws[g.w]; if(!w || !laChuGx(ch)) return;
+    if(ch.toLowerCase() === w.t.charAt(w.c).toLowerCase()){
+      if(P.ime) baoIME(false);
+      var truoc = g.w; w.c++; nhayGx(g); if(g.w !== truoc) g.vuaXong = w.k; amGo('phim'); veLai(false);
+      if(g.w >= g.ws.length) xongGx();
+    } else { w.e++; amGo('sai'); veLai(ch); }
   };
   if(gIn){
-    if(P.gx.R === undefined) P.gx.R = '';
-    var tLan = 0;
     gIn.onkeydown = function(ev){
       if(P.kq || ev.ctrlKey || ev.altKey || ev.metaKey) return;
-      var k = ev.key, g = P.gx, now = Date.now(), song = now - tLan < 12; tLan = now;
-      if(k === 'Process' || k === 'Unidentified' || ev.keyCode === 229){ g.mob = true; if(k === 'Process') nhacIME(); return; }
-      if(k === 'Backspace'){ ev.preventDefault(); g.mob = false; g.R = (g.R || '').slice(0, -1); danhGia(true, false); return; }
+      var k = ev.key;
+      if(k === 'Process'){ ev.preventDefault(); gIn.value = ''; baoIME(true); return; }
+      if(k === 'Unidentified' || ev.keyCode === 229) return;
+      if(k === 'Backspace'){ ev.preventDefault(); return; }
       if(k && k.length === 1){
-        ev.preventDefault(); g.mob = false;
-        if(/[\s'’\-.,!?]/.test(k)) return;
-        g.R = (g.R || '') + k; danhGia(song, true);
+        ev.preventDefault(); gIn.value = '';
+        if(/[^\x00-\x7F]/.test(k)){ baoIME(true); return; }
+        go1(k);
       }
     };
     gIn.oninput = function(ev){
-      var g = P.gx; if(!g.mob || (ev && ev.isComposing)) return;
-      var moi = gIn.value.replace(/[\s'’\-.,!?]/g, ''), them = moi.length > (g.R || '').length;
-      g.R = moi; danhGia(false, them);
+      var v = gIn.value; gIn.value = '';
+      if(ev && ev.isComposing) return;
+      if(/[^\x00-\x7F]/.test(v)){ baoIME(true); return; }
+      for(var q = 0; q < v.length; q++){ go1(v.charAt(q)); if(P.kq) break; }
     };
-    gIn.addEventListener('compositionend', function(){ var g = P.gx; g.mob = true; var moi = gIn.value.replace(/[\s'’\-.,!?]/g, ''), them = moi.length > (g.R || '').length; g.R = moi; danhGia(false, them); });
     var bx = document.getElementById('gxBox'); if(bx) bx.onclick = function(){ gIn.focus(); };
     try{ gIn.focus(); }catch(e){}
   }
