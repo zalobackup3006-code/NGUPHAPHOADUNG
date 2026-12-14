@@ -22277,6 +22277,8 @@ var IC = {
   nn: '<rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="#fff" fill-opacity=".35"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M2.5 8.5v4M21.5 8.5v4"/>',
   co: '<path d="M5 21V4"/><path d="M5 4.5h11l-2 4 2 4H5" fill="#fff" fill-opacity=".35"/>',
   loa: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#fff" fill-opacity=".35"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
+  friends: '<circle cx="9" cy="8" r="3.4" fill="#fff" fill-opacity=".35"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" fill="#fff" fill-opacity=".35"/><circle cx="17" cy="9" r="2.6" fill="#fff"/><path d="M17 14c2.6 0 4.5 1.8 4.5 4.6"/>',
+  gifts: '<rect x="3.5" y="9" width="17" height="11.5" rx="2" fill="#fff" fill-opacity=".35"/><rect x="2.5" y="6.5" width="19" height="3.6" rx="1.2" fill="#fff"/><path d="M12 6.5v14"/><path d="M12 6.5c-1.2-3-5.3-3.6-5.3-1.2 0 1.6 3 1.2 5.3 1.2zM12 6.5c1.2-3 5.3-3.6 5.3-1.2 0 1.6-3 1.2-5.3 1.2z" fill="#fff"/>',
   intro: '<path d="M12 2.5l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17l-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z" fill="#fff"/>'
 };
 var MENU = [
@@ -22286,6 +22288,8 @@ var MENU = [
   { k: 'road', t: 'Lộ trình học tập', c: 'k-orange', h: '#m/road' },
   { k: 'prog', t: 'Tiến độ học', c: 'k-green', h: '#m/prog' },
   { k: 'feed', t: 'Bảng tin', c: 'k-rose', h: '#m/feed' },
+  { k: 'friends', t: 'Bạn bè', c: 'k-green', h: '#m/friends' },
+  { k: 'gifts', t: 'Quà tặng', c: 'k-orange', h: '#m/gifts' },
   { k: 'bai', t: 'Luyện ngữ pháp', c: 'k-violet', h: '#home' },
   { k: 'test', t: 'Kiểm tra đánh giá', c: 'k-amber', h: '#m/test' },
   { k: 'intro', t: 'Giới thiệu', c: 'k-cyan', h: '#m/intro' }
@@ -22443,14 +22447,14 @@ function khung(){
   document.body.classList.toggle('hd-lam', /^#(a|u)\//.test(location.hash) || /^#m\/(tv|nn)\/\d/.test(location.hash));
   var hash = location.hash || '#m/dash';
   var cur = /^#m\/(\w+)/.test(hash) ? hash.match(/^#m\/(\w+)/)[1] : (/^#(home|u\/|a\/)/.test(hash) ? 'bai' : 'dash');
-  if(cur === 'friends' || cur === 'gifts') cur = 'feed';
   var me = diemCuaEm(), cd = capDo(me.exp), ch = chuoi();
   var h = '<div class="nv-brand"><div class="nv-logo">HD</div><div class="nv-name">Luyện ngữ pháp Tiểu học<small>Dịch vụ gia sư và dạy kèm Hoa Dũng</small></div></div>';
   h += '<div class="nv-mob"><div class="mb"><span>' + esc(s.ten) + '</span>' + (s.admin ? '<span class="chip">Quản lý</span>' : '<span class="chip">' + me.exp + ' EXP</span><span class="chip">' + ch.cur + ' ngày liên tiếp</span>') + '</div><button id="nvOut2">Đăng xuất</button></div>';
   h += '<div class="nv-list">';
   MENU.forEach(function(m){
     if(m.k === 'intro' && !coIntro()) return;
-    h += '<button class="nav ' + m.c + (cur === m.k ? ' on' : '') + '" data-go="' + m.h + '"><span class="ni">' + svgIcon(IC[m.k], 21, 2.5) + '</span><span class="nt">' + m.t + '</span>' + ((m.k === 'feed' && window.HDBB && window.HDBB.dem() > 0) ? '<span class="nbadge">' + window.HDBB.dem() + '</span>' : '') + (m.hot ? '<span class="hot">HOT</span>' : '') + '</button>';
+    if(s.admin && (m.k === 'friends' || m.k === 'gifts')) return;
+    h += '<button class="nav ' + m.c + (cur === m.k ? ' on' : '') + '" data-go="' + m.h + '"><span class="ni">' + svgIcon(IC[m.k], 21, 2.5) + '</span><span class="nt">' + m.t + '</span>' + ((m.k === 'friends' && window.HDBB && window.HDBB.demBB() > 0) ? '<span class="nbadge">' + window.HDBB.demBB() + '</span>' : '') + ((m.k === 'gifts' && window.HDBB && window.HDBB.demQua() > 0) ? '<span class="nbadge">' + window.HDBB.demQua() + '</span>' : '') + (m.hot ? '<span class="hot">HOT</span>' : '') + '</button>';
   });
   h += '</div>';
   h += '<div class="nv-user"><div class="un">' + esc(s.ten) + '</div><div class="uk">' + (s.admin ? 'Tài khoản quản lý · <a href="quan-ly.html">Trang quản lý</a>' : esc(s.khoi)) + '</div>';
@@ -24147,10 +24151,7 @@ function taiDs(cb){
   goi({ hd: 'bb_ds' }).then(function(d){ if(d && d.ok){ BB.dsAt = Date.now(); BB.ds = d; BB.moi = d.den.length; } if(cb) cb(); }).catch(function(){ if(cb) cb(); });
 }
 function lamMoiMH(){ if(/^#m\/(friends|gifts)$/.test(location.hash)) HD.render(); M.khung(); }
-function tabs(cur){
-  var n1 = BB.moi, n2 = BB.qua;
-  return '<div class="bbtabs"><button data-go="#m/feed" class="' + (cur === 'feed' ? 'on' : '') + '">Bảng tin</button><button data-go="#m/friends" class="' + (cur === 'friends' ? 'on' : '') + '">Bạn bè' + (n1 ? ' <span class="nbadge">' + n1 + '</span>' : '') + '</button><button data-go="#m/gifts" class="' + (cur === 'gifts' ? 'on' : '') + '">Quà tặng' + (n2 ? ' <span class="nbadge">' + n2 + '</span>' : '') + '</button></div>';
-}
+function tabs(cur){ return ''; }
 function av(u, ten, cl){ return '<div class="av ' + (cl || '') + '" style="background:' + mau(u) + '">' + esc(chuDau(ten)) + '</div>'; }
 function hang(o, nut, sub){ return '<div class="bbr" data-u="' + esc(o.u) + '">' + av(o.u, o.ten) + '<div class="bbn"><b>' + esc(o.ten) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div><div class="bbb">' + nut + '</div></div>'; }
 function html(s){
@@ -24165,7 +24166,7 @@ function html(s){
   }).join('') : '<div class="emp">Em chưa có bạn nào. Chọn một bạn ở danh sách bên dưới để kết bạn.</div>';
   h += '</div>';
   h += '<div class="mcard"><h2>Các bạn cùng khối</h2><div class="msub">Em chỉ kết bạn được với bạn cùng khối.</div><input class="bbs" id="bbTim" placeholder="Tìm tên bạn" autocomplete="off">';
-  h += d.khac.length ? d.khac.map(function(o){ return hang(o, o.chan ? '<span class="bbt">Đã chặn</span>' : '<button class="bbx pri" data-bb="moi" data-u="' + esc(o.u) + '">Kết bạn</button>', o.exp + ' EXP'); }).join('') : '<div class="emp">Không còn bạn nào để kết bạn.</div>';
+  h += d.khac.length ? d.khac.map(function(o){ return hang(o, o.chan ? '<span class="bbt">Đã chặn</span>' : '<button class="bbx pri" data-bb="moi" data-u="' + esc(o.u) + '">Kết bạn</button><button class="bbx cv" data-bb="qua" data-u="' + esc(o.u) + '">Tặng quà</button>', o.exp + ' EXP'); }).join('') : '<div class="emp">Không còn bạn nào để kết bạn.</div>';
   h += '</div></div><div>';
   h += '<div class="mcard t-amber"><h2>Lời mời kết bạn (' + d.den.length + ')</h2>';
   h += d.den.length ? d.den.map(function(o){ return hang(o, '<button class="bbx pri" data-bb="ok" data-u="' + esc(o.u) + '">Đồng ý</button><button class="bbx gh" data-bb="no" data-u="' + esc(o.u) + '">Từ chối</button>', 'muốn kết bạn với em'); }).join('') : '<div class="emp">Chưa có lời mời nào.</div>';
@@ -24221,10 +24222,10 @@ function htmlQua(s){
   h += '<div class="mcard t-amber"><div class="xuhead"><div><h2>Xu EXP của em</h2><div class="msub">Xu = EXP đã kiếm được trừ xu đã dùng mua quà, cộng xu đổi từ quà bạn tặng. Cấp độ và xếp hạng không bị trừ.</div></div><div class="xubig"><b>' + v.xu + '</b><small>xu</small></div></div></div>';
   h += '<div class="mcard t-rose"><h2>Hộp quà của em (' + v.hop.length + ')</h2><div class="msub">Em giữ làm kỷ niệm hoặc đổi sang xu. Quà miễn phí đổi 1 xu, quà mua đổi lại một nửa giá.</div>';
   h += v.hop.length ? '<div class="hopqua">' + v.hop.map(function(g){
-    return '<div class="qcard' + (g.tt === 'Mới' ? '' : ' da') + '">' + window.HD_QUA_SVG(g.ma, 64) + '<b>' + esc(tenQua(g.ma)) + '</b><small>từ ' + esc(g.ten) + ' · ' + ngayVN(g.t) + '</small>' + (g.tt === 'Mới' ? '<button class="bbx cv" data-qd="' + g.id + '">Đổi ' + g.xu + ' xu</button>' : '<span class="bbt">Đã đổi ' + g.xu + ' xu</span>') + '</div>';
-  }).join('') + '</div>' : '<div class="emp">Em chưa nhận quà nào. Kết bạn và chờ bạn tặng nhé.</div>';
+    return '<div class="qcard' + (g.tt === 'Mới' ? '' : ' da') + '">' + window.HD_QUA_SVG(g.ma, 64) + '<b>' + esc(tenQua(g.ma)) + '</b><small>' + (g.u === s.user ? 'em tự mua' : 'từ ' + esc(g.ten)) + ' · ' + ngayVN(g.t) + '</small>' + (g.tt === 'Mới' ? '<button class="bbx cv" data-qd="' + g.id + '">Đổi ' + g.xu + ' xu</button>' : '<span class="bbt">Đã đổi ' + g.xu + ' xu</span>') + '</div>';
+  }).join('') + '</div>' : '<div class="emp">Em chưa có quà nào. Em tự mua cho mình ở Cửa hàng quà, hoặc chờ bạn tặng nhé.</div>';
   h += '</div></div><div>';
-  h += '<div class="mcard"><h2>Cửa hàng quà</h2><div class="msub">' + (conFree ? 'Quà miễn phí: em tặng lại được sau ' + Math.max(1, Math.ceil((v.freeTiep - Date.now()) / 86400000)) + ' ngày nữa.' : 'Quà miễn phí tặng được 1 lần mỗi ' + v.cachNgay + ' ngày. Em đang tặng được ngay.') + '</div><div class="shopqua">';
+  h += '<div class="mcard"><h2>Cửa hàng quà</h2><div class="msub">Em mua cho chính mình hoặc tặng bất kỳ bạn nào cùng khối. ' + (conFree ? 'Quà miễn phí: em tặng lại được sau ' + Math.max(1, Math.ceil((v.freeTiep - Date.now()) / 86400000)) + ' ngày nữa.' : 'Quà miễn phí tặng được 1 lần mỗi ' + v.cachNgay + ' ngày. Em đang tặng được ngay.') + '</div><div class="shopqua">';
   h += v.cat.map(function(q){ return '<button class="qcard shop' + (q.free ? ' free' : '') + '" data-qs="' + q.ma + '">' + window.HD_QUA_SVG(q.ma, 58) + '<b>' + esc(q.ten) + '</b><small>' + (q.free ? 'Miễn phí' : q.gia + ' xu') + '</small></button>'; }).join('');
   h += '</div></div></div></div></div>';
   return h;
@@ -24253,46 +24254,49 @@ function moQua(u, ma, lan){
     var n = can, xong = function(){ if(--n === 0) moQua(u, ma, lan + 1); };
     if(!BB.vi) taiVi(xong); if(!BB.ds) taiDs(xong); return;
   }
-  if(!BB.ds.ban.length){ A.toast('Em cần kết bạn trước khi tặng quà.'); HD.go('#m/friends'); return; }
   vaiModal(u, ma);
 }
 function vaiModal(u, ma){
   var m = document.getElementById('bbQuaM'); if(m && m.parentNode) m.parentNode.removeChild(m);
-  var v = BB.vi, ban = BB.ds.ban, el = document.createElement('div');
+  var v = BB.vi, ban = BB.ds.ban, el = document.createElement('div'), tatCa = BB.ds.ban.concat(BB.ds.khac || [], BB.ds.den || [], BB.ds.di || []), me = hs(), tuMinh = (u === me.user);
   el.id = 'bbQuaM'; el.className = 'bbmodal';
-  var tenB = ''; ban.forEach(function(o){ if(o.u === u) tenB = o.ten; });
+  var tenB = tuMinh ? 'chính em' : ''; tatCa.forEach(function(o){ if(o.u === u) tenB = o.ten; });
   if(u && !tenB) u = '';
   var conFree = !(v.freeTiep && v.freeTiep > Date.now());
   var h = '<div class="bbm-c"><button class="bbm-x" id="bbqX" aria-label="Đóng">&times;</button>';
   if(!u){
-    h += '<h3>Em muốn tặng quà cho ai?</h3><div class="bbm-l">' + ban.map(function(o){ return '<button class="bbr bbpick" data-pu="' + esc(o.u) + '">' + av(o.u, o.ten) + '<span class="bbn"><b>' + esc(o.ten) + '</b></span></button>'; }).join('') + '</div>';
+    var q0 = ma ? quaCat(ma) : null;
+    var dong1 = function(o, nhan){ return '<button class="bbr bbpick" data-pu="' + esc(o.u) + '">' + av(o.u, o.ten) + '<span class="bbn"><b>' + esc(o.ten) + '</b>' + (nhan ? '<small>' + nhan + '</small>' : '') + '</span></button>'; };
+    h += '<h3>Em muốn tặng quà cho ai?</h3>' + (q0 && q0.free ? '' : '<button class="bbr bbpick bbme" data-pu="' + esc(me.user) + '">' + av(me.user, me.ten) + '<span class="bbn"><b>Mua cho chính em</b><small>Món quà vào Hộp quà của em, có thể đổi lại một nửa giá</small></span></button>')
+      + '<input class="bbs" id="bbqTim" placeholder="Tìm tên bạn" autocomplete="off"><div class="bbm-l">' + ban.map(function(o){ return dong1(o, 'Bạn bè'); }).join('') + (BB.ds.khac || []).concat(BB.ds.den || [], BB.ds.di || []).filter(function(o){ return !o.chan; }).sort(function(a, b){ return a.ten.localeCompare(b.ten, 'vi'); }).map(function(o){ return dong1(o, ''); }).join('') + '</div>';
   } else if(!ma){
-    h += '<h3>Tặng quà cho ' + esc(tenB) + '</h3><div class="bbm-s">Em đang có <b>' + v.xu + ' xu</b>.' + (conFree ? '' : ' Quà miễn phí tặng lại được sau ' + Math.max(1, Math.ceil((v.freeTiep - Date.now()) / 86400000)) + ' ngày.') + '</div><div class="shopqua">' + v.cat.map(function(q){
-      var khoa = q.free ? !conFree : v.xu < q.gia;
-      return '<button class="qcard shop' + (q.free ? ' free' : '') + (khoa ? ' khoa' : '') + '" data-pq="' + q.ma + '"' + (khoa ? ' data-khoa="1"' : '') + '>' + window.HD_QUA_SVG(q.ma, 54) + '<b>' + esc(q.ten) + '</b><small>' + (q.free ? (conFree ? 'Miễn phí' : 'Chờ vài ngày') : q.gia + ' xu') + '</small></button>';
+    h += '<h3>' + (tuMinh ? 'Mua quà cho chính em' : 'Tặng quà cho ' + esc(tenB)) + '</h3><div class="bbm-s">Em đang có <b>' + v.xu + ' xu</b>.' + (conFree ? '' : ' Quà miễn phí tặng lại được sau ' + Math.max(1, Math.ceil((v.freeTiep - Date.now()) / 86400000)) + ' ngày.') + '</div><div class="shopqua">' + v.cat.map(function(q){
+      var khoa = q.free ? (tuMinh || !conFree) : v.xu < q.gia;
+      return '<button class="qcard shop' + (q.free ? ' free' : '') + (khoa ? ' khoa' : '') + '" data-pq="' + q.ma + '"' + (khoa ? ' data-khoa="1"' : '') + '>' + window.HD_QUA_SVG(q.ma, 54) + '<b>' + esc(q.ten) + '</b><small>' + (q.free ? (tuMinh ? 'Để tặng bạn' : (conFree ? 'Miễn phí' : 'Chờ vài ngày')) : q.gia + ' xu') + '</small></button>';
     }).join('') + '</div>';
   } else {
     var q = quaCat(ma), free = q && q.free;
-    h += '<h3>Xác nhận tặng quà</h3><div class="bbm-ok">' + window.HD_QUA_SVG(ma, 96) + '<p>Tặng <b>' + esc(q.ten) + '</b> cho <b>' + esc(tenB) + '</b>?</p><small>' + (free ? 'Quà miễn phí, không tốn xu.' : 'Em sẽ dùng ' + q.gia + ' xu, còn lại ' + (v.xu - q.gia) + ' xu.') + '</small><div class="bbm-b"><button class="bbx gh" id="bbqHuy">Để sau</button><button class="bbx pri" id="bbqTang">Tặng quà</button></div></div>';
+    h += '<h3>Xác nhận tặng quà</h3><div class="bbm-ok">' + window.HD_QUA_SVG(ma, 96) + '<p>' + (tuMinh ? 'Mua <b>' + esc(q.ten) + '</b> cho <b>chính em</b>?' : 'Tặng <b>' + esc(q.ten) + '</b> cho <b>' + esc(tenB) + '</b>?') + '</p><small>' + (free ? 'Quà miễn phí, không tốn xu.' : 'Em sẽ dùng ' + q.gia + ' xu, còn lại ' + (v.xu - q.gia) + ' xu.') + '</small><div class="bbm-b"><button class="bbx gh" id="bbqHuy">Để sau</button><button class="bbx pri" id="bbqTang">' + (tuMinh ? 'Mua quà' : 'Tặng quà') + '</button></div></div>';
   }
   el.innerHTML = h + '</div>'; document.body.appendChild(el);
   var dong = function(){ if(el.parentNode) el.parentNode.removeChild(el); };
   el.onclick = function(e){ if(e.target === el) dong(); };
   document.getElementById('bbqX').onclick = dong;
   Array.prototype.forEach.call(el.querySelectorAll('[data-pu]'), function(b){ b.onclick = function(){ vaiModal(b.getAttribute('data-pu'), ma); }; });
-  Array.prototype.forEach.call(el.querySelectorAll('[data-pq]'), function(b){ b.onclick = function(){ if(b.getAttribute('data-khoa')){ var q = quaCat(b.getAttribute('data-pq')); A.toast(q.free ? 'Quà miễn phí tặng lại được sau vài ngày.' : 'Em chưa đủ xu cho món này.'); return; } vaiModal(u, b.getAttribute('data-pq')); }; });
+  Array.prototype.forEach.call(el.querySelectorAll('[data-pq]'), function(b){ b.onclick = function(){ if(b.getAttribute('data-khoa')){ var q = quaCat(b.getAttribute('data-pq')); A.toast(q.free ? (tuMinh ? 'Quà miễn phí để tặng bạn. Em chọn món mua bằng xu nhé.' : 'Quà miễn phí tặng lại được sau vài ngày.') : 'Em chưa đủ xu cho món này.'); return; } vaiModal(u, b.getAttribute('data-pq')); }; });
+  var tq = document.getElementById('bbqTim'); if(tq) tq.oninput = function(){ var k = tq.value.trim().toLowerCase(); Array.prototype.forEach.call(el.querySelectorAll('.bbm-l .bbr'), function(r){ var n = (r.querySelector('.bbn b') || {}).textContent || ''; r.style.display = !k || n.toLowerCase().indexOf(k) >= 0 ? '' : 'none'; }); };
   var hu = document.getElementById('bbqHuy'); if(hu) hu.onclick = dong;
   var tg = document.getElementById('bbqTang'); if(tg) tg.onclick = function(){
     tg.disabled = true;
     goi({ hd: 'qua_tang', den: u, ma: ma }).then(function(d){
       if(!d || !d.ok){ A.toast((d && d.loi) || 'Chưa tặng được, em thử lại sau.'); tg.disabled = false; return; }
-      dong(); A.toast('Em đã tặng ' + d.ten + ' cho ' + tenB + '!'); try{ A.AM.xu(); }catch(e){}
+      dong(); A.toast(tuMinh ? 'Em đã mua ' + d.ten + ' cho mình. Xem trong Hộp quà nhé!' : 'Em đã tặng ' + d.ten + ' cho ' + tenB + '!'); try{ A.AM.xu(); }catch(e){}
       taiVi(function(){ if(/^#m\/(gifts|friends)$/.test(location.hash)) HD.render(); });
     }).catch(function(){ A.toast('Không kết nối được máy chủ.'); tg.disabled = false; });
   };
 }
 
-window.HDBB = { html: html, gan: gan, tabs: tabs, khung: veTicker, dem: function(){ return BB.moi + BB.qua; }, htmlQua: htmlQua, ganQua: ganQua, tai: tai, _bb: BB };
+window.HDBB = { html: html, gan: gan, tabs: tabs, khung: veTicker, dem: function(){ return BB.moi + BB.qua; }, demBB: function(){ return BB.moi; }, demQua: function(){ return BB.qua; }, htmlQua: htmlQua, ganQua: ganQua, tai: tai, _bb: BB };
 document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') tai(); });
 window.addEventListener('hashchange', veTicker);
 })();
