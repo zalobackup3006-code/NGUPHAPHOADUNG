@@ -22318,6 +22318,7 @@ var IC = {
   gifts: '<rect x="3.5" y="9" width="17" height="11.5" rx="2" fill="#fff" fill-opacity=".35"/><rect x="2.5" y="6.5" width="19" height="3.6" rx="1.2" fill="#fff"/><path d="M12 6.5v14"/><path d="M12 6.5c-1.2-3-5.3-3.6-5.3-1.2 0 1.6 3 1.2 5.3 1.2zM12 6.5c1.2-3 5.3-3.6 5.3-1.2 0 1.6-3 1.2-5.3 1.2z" fill="#fff"/>',
   intro: '<path d="M12 2.5l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17l-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z" fill="#fff"/>'
 };
+IC.hp = '<path d="M4 5.5c3-1.4 5.6-1.2 8 .8v12.7c-2.4-2-5-2.2-8-.8z" fill="#fff"/><path d="M20 5.5c-3-1.4-5.6-1.2-8 .8v12.7c2.4-2 5-2.2 8-.8z" fill="#fff" opacity=".7"/>';
 var MENU = [
   { k: 'dash', t: 'Trang chủ', c: 'k-blue', h: '#m/dash' },
   { k: 'tv', t: 'Từ vựng - Mẫu câu', c: 'k-fuchsia', h: '#m/tv', hot: 1 },
@@ -22331,6 +22332,11 @@ var MENU = [
   { k: 'test', t: 'Kiểm tra đánh giá', c: 'k-amber', h: '#m/test' },
   { k: 'intro', t: 'Giới thiệu', c: 'k-cyan', h: '#m/intro' }
 ];
+/* hoc phan bo tro: moi hoc phan la mot trang rieng (cung ten mien, dung chung dang nhap). Them hoc phan moi = them mot dong vao day */
+var HOC_PHAN = [
+  { k: 'hp_lop2', t: 'Tiếng Anh lớp 2 Global Success 2', c: 'k-rose', url: 'lop-2.html' }
+];
+HOC_PHAN.forEach(function(hp){ MENU.splice(MENU.map(function(m){ return m.k; }).indexOf('test'), 0, hp); });
 function coIntro(){ return !!(INTRO && INTRO.html); }
 
 /* ---------- du lieu cua em (tinh tren may, cung cong thuc voi may chu) ---------- */
@@ -22491,7 +22497,7 @@ function khung(){
   MENU.forEach(function(m){
     if(m.k === 'intro' && !coIntro()) return;
     if(s.admin && (m.k === 'friends' || m.k === 'gifts')) return;
-    h += '<button class="nav ' + m.c + (cur === m.k ? ' on' : '') + '" data-go="' + m.h + '"><span class="ni">' + svgIcon(IC[m.k], 21, 2.5) + '</span><span class="nt">' + m.t + '</span>' + ((m.k === 'friends' && window.HDBB && window.HDBB.demBB() > 0) ? '<span class="nbadge">' + window.HDBB.demBB() + '</span>' : '') + ((m.k === 'gifts' && window.HDBB && window.HDBB.demQua() > 0) ? '<span class="nbadge">' + window.HDBB.demQua() + '</span>' : '') + (m.hot ? '<span class="hot">HOT</span>' : '') + '</button>';
+    h += '<button class="nav ' + m.c + (cur === m.k ? ' on' : '') + '" ' + (m.url ? 'data-url="' + m.url + '"' : 'data-go="' + m.h + '"') + '><span class="ni">' + svgIcon(IC[m.k] || IC.hp, 21, 2.5) + '</span><span class="nt">' + m.t + '</span>' + ((m.k === 'friends' && window.HDBB && window.HDBB.demBB() > 0) ? '<span class="nbadge">' + window.HDBB.demBB() + '</span>' : '') + ((m.k === 'gifts' && window.HDBB && window.HDBB.demQua() > 0) ? '<span class="nbadge">' + window.HDBB.demQua() + '</span>' : '') + (m.hot ? '<span class="hot">HOT</span>' : '') + '</button>';
   });
   h += '</div>';
   h += '<div class="nv-user"><div class="un">' + esc(s.ten) + '</div><div class="uk">' + (s.admin ? 'Tài khoản quản lý · <a href="quan-ly.html">Trang quản lý</a>' : esc(s.khoi)) + '</div>';
@@ -22503,6 +22509,7 @@ function khung(){
   h += '<button class="mbtn gh nv-out" id="nvOut">Đăng xuất</button><div class="nv-sync">' + (CONG.at ? 'Đã đồng bộ với hệ thống' : 'Đang đồng bộ...') + '</div></div>';
   nav.innerHTML = h;
   Array.prototype.forEach.call(nav.querySelectorAll('[data-go]'), function(b){ b.onclick = function(){ HD.go(b.getAttribute('data-go')); }; });
+  Array.prototype.forEach.call(nav.querySelectorAll('[data-url]'), function(b){ b.onclick = function(){ guiTg(false); location.href = b.getAttribute('data-url'); }; });
   var out = function(){ guiTg(false); HD.clearSession(); CONG.data = null; CONG.at = 0; HD.go(''); HD.render(); };
   var o1 = document.getElementById('nvOut'); if(o1) o1.onclick = out;
   var o2 = document.getElementById('nvOut2'); if(o2) o2.onclick = out;

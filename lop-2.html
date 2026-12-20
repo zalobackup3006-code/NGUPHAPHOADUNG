@@ -105,6 +105,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .dn input{width:100%;font:inherit;font-size:20px;padding:12px 14px;border:3px solid #eadfc9;border-radius:16px;margin:8px 0;background:#fffdf8}
 .dn .msg{color:var(--do);min-height:24px;font-weight:700}
 .chan{text-align:center;color:var(--sub);font-size:13px;margin-top:26px}
+.the.khoa{filter:grayscale(.7);opacity:.7}
+.sao3.chua{font-size:15px;font-weight:700;letter-spacing:0;color:var(--sub);margin-top:8px}
 @media (min-width:900px){.luoi{grid-template-columns:repeat(5,1fr)}.hd{grid-template-columns:repeat(4,1fr)}}
 @media (max-width:520px){.chon{gap:10px}.noi{gap:10px 12px}.luoi{grid-template-columns:repeat(2,1fr);gap:12px}.hd{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -248,12 +250,18 @@ function taoBai(B, hd){
 }
 
 /* ---------- man hinh ---------- */
-var V = { T: null };
+var V = { T: null, bai: null };
 function veTop(ten, coVe){
   $('#tieuDe').innerHTML = esc(ten) + '<small>Tiếng Anh 2 · Dịch vụ gia sư và dạy kèm Hoa Dũng</small>';
   $('#ve').style.visibility = coVe ? 'visible' : 'hidden';
   var t = td(), n = 0; Object.keys(t).forEach(function(k){ n += sao(t[k]); });
   $('#tongSao').innerHTML = '&#9733; ' + n;
+}
+function mo(ma){ var s = se(); if(!s || s.admin) return true; return !!(V.bai && V.bai.indexOf(ma) >= 0); }
+function layBai(cb){
+  var s = se(), mac = (s && s.bai) ? s.bai.slice() : [];
+  if(!s || s.admin || !s.khoi){ V.bai = []; cb(); return; }
+  jsonp({ hd: 'baigiao', khoi: s.khoi }).then(function(d){ V.bai = (d && d.ok) ? (d.bai || []) : mac; }, function(){ V.bai = mac; }).then(cb);
 }
 function trangChu(){
   var s = se(); veTop('Tiếng Anh 2', !!document.referrer && /index|\/$/.test(document.referrer) ? true : false);
@@ -262,8 +270,8 @@ function trangChu(){
   var mau = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'];
   var the = function(B, so, anh, ci){
     var tong = 0, n = 0; B.hd.forEach(function(h2){ if(h2 === 'the') return; n++; tong += sao(t[B.id + '_' + h2] || 0); });
-    var tb = n ? Math.round(tong / n) : 0;
-    return '<button class="the ' + mau[ci % 8] + '" data-go="#' + B.id + '"><span class="so">' + so + '</span><img src="' + TRANH[anh] + '" alt=""><div class="ten">' + esc(B.ten.replace(/^Unit \d+: /, '')) + '</div><div class="vi">' + esc(B.vi) + '</div><div class="sao3">' + saoHtml(tb) + '</div></button>';
+    var tb = n ? Math.round(tong / n) : 0, khoa = !mo(B.ma);
+    return '<button class="the ' + mau[ci % 8] + (khoa ? ' khoa' : '') + '" data-go="#' + B.id + '"><span class="so">' + so + '</span><img src="' + TRANH[anh] + '" alt=""><div class="ten">' + esc(B.ten.replace(/^Unit \d+: /, '')) + '</div><div class="vi">' + esc(B.vi) + '</div><div class="sao3' + (khoa ? ' chua' : '') + '">' + (khoa ? 'Chưa mở' : saoHtml(tb)) + '</div></button>';
   };
   [[1, 4, 1], [5, 8, 2], [9, 12, 3], [13, 16, 4]].forEach(function(g, gi){
     h += '<div class="nhom tieude">Unit ' + g[0] + ' - ' + g[1] + '</div><div class="luoi">';
@@ -420,9 +428,15 @@ function veTrang(){
   var h = location.hash.replace(/^#/, ''), p = h.split('/');
   var khach = false; try{ khach = sessionStorage.getItem('l2_khach') === '1'; }catch(e){}
   if(!se() && !khach){ dangNhap(); return; }
+  if(se() && !se().admin && V.bai === null){ layBai(veTrang); return; }
   if(!p[0]){ V.T = null; trangChu(); window.scrollTo(0, 0); return; }
   var B = boBai(p[0]);
   if(!B){ location.hash = ''; return; }
+  if(!mo(B.ma)){
+    veTop(B.ten, true);
+    app.innerHTML = '<div class="dn"><h2 class="tieude" style="margin:4px 0">Bài này chưa được mở</h2><p style="color:var(--sub);margin:0 0 14px">Khi thầy mở bài, em quay lại để làm nhé.</p><button class="btn" data-go="">Về danh sách bài</button></div>';
+    window.scrollTo(0, 0); return;
+  }
   if(p[1] && B.hd.indexOf(p[1]) >= 0){
     if(!V.T || V.T.B.id !== B.id || V.T.hd !== p[1]) V.T = taoBai(B, p[1]);
     veBai(); tuDoc(); window.scrollTo(0, 0); return;
